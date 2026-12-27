@@ -18,8 +18,8 @@ android {
         applicationId = "com.dapursappa.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 23
-        versionName = "0.4.16"
+        versionCode = 24
+        versionName = "0.4.17"
     }
 
     // Kunci tanda tangan tetap supaya update bisa dipasang di atas versi lama,

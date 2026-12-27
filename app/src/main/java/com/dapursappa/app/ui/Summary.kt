@@ -119,6 +119,32 @@ fun DayCard(d: DayCalc, onClick: () -> Unit) {
 fun DetailHari(me: Me, data: AppData, date: LocalDate, onBack: () -> Unit, onOpenOrder: (String) -> Unit) {
     val c = Sappa.c
     val d = Calc.day(data, date)
+    var kEdit by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.dapursappa.app.data.KemasanLine?>(null) }
+    kEdit?.let { k ->
+        var txt by androidx.compose.runtime.remember(k) { androidx.compose.runtime.mutableStateOf(k.pcs.toString()) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { kEdit = null },
+            title = { Text("Pemakaian ${k.name}", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Muted("Hari ini ${d.pax} pax. Isi jumlah ${k.name} yang benar-benar dipakai (sisanya pakai kemasan lain). Stok dan modal ikut menyesuaikan.")
+                    Field("Jumlah dipakai (pcs)", txt, { txt = it.filter { ch -> ch.isDigit() }.take(5) }, keyboard = androidx.compose.ui.text.input.KeyboardType.Number)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = txt.isNotBlank(), onClick = {
+                    val n = txt.toIntOrNull() ?: 0
+                    Repo.setKemasanUse(date.toString(), k.name, if (n == d.pax) null else n, d.pax, me); kEdit = null
+                }) { Text("Simpan", fontWeight = FontWeight.ExtraBold) }
+            },
+            dismissButton = {
+                Row {
+                    if (k.overridden) TextButton(onClick = { Repo.setKemasanUse(date.toString(), k.name, null, d.pax, me); kEdit = null }) { Text("Kembali otomatis") }
+                    TextButton(onClick = { kEdit = null }) { Text("Batal") }
+                }
+            },
+        )
+    }
     Column(Modifier.fillMaxSize()) {
         SubHeader(Fmt.dayLong(date), (d.menuName.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" · ").ifBlank { "Menu belum diisi" }) + " · ${d.pax} pax · ${d.orders.size} order", onBack)
         Column(
@@ -157,9 +183,9 @@ fun DetailHari(me: Me, data: AppData, date: LocalDate, onBack: () -> Unit, onOpe
                     }
                 }
                 for (k in d.kemasan) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                        Text(k.name, Modifier.weight(1.6f), color = c.text, fontSize = 12.sp)
-                        Text("${k.pcs} pcs", Modifier.weight(1f), color = c.text2, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth().clickable(enabled = k.regular) { kEdit = k }.padding(vertical = 5.dp)) {
+                        Text(k.name + if (k.overridden) " ✎" else "", Modifier.weight(1.6f), color = if (k.overridden) c.accentText else c.text, fontSize = 12.sp)
+                        Text("${k.pcs} pcs", Modifier.weight(1f), color = if (k.overridden) c.accentText else c.text2, fontSize = 12.sp)
                         Text(Fmt.thousands(k.cost), Modifier.weight(1f), color = c.text, fontSize = 12.sp)
                         Text(Fmt.thousands(Math.round(k.unitPrice)), Modifier.weight(1f), color = c.text2, fontSize = 12.sp)
                     }
@@ -175,6 +201,7 @@ fun DetailHari(me: Me, data: AppData, date: LocalDate, onBack: () -> Unit, onOpe
             }
             Muted("Cubit 2 jari untuk memperbesar tabel, geser untuk melihat bagian lain.")
             if (d.pax > 0) Muted("Per porsi = harga ÷ ${d.pax} pax terjual. Biaya bulanan tidak ikut dihitung di sini.")
+            if (d.kemasan.any { it.regular }) Muted("Ketuk baris kemasan untuk mengubah jumlah pemakaian hari ini (mis. sebagian porsi pakai kotak kertas). Stok ikut menyesuaikan.")
 
             SectionTitle("Order hari ini")
             if (d.orders.isEmpty()) Muted("Belum ada order.")

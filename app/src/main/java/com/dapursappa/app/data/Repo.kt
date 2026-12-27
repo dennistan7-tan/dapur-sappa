@@ -105,6 +105,13 @@ object Repo {
         log(me, "Order", "Batal pelunasan ${c.name} · Week ${Fmt.weekNo(c.week)}", "${c.orders.size} order kembali Belum bayar")
     }
 
+    /** Ubah pemakaian kemasan bulanan di satu hari. qty null = kembali otomatis (= jumlah pax). */
+    fun setKemasanUse(date: String, name: String, qty: Int?, pax: Int, me: Me) {
+        val id = KemasanUse.idOf(date, name)
+        Store.put(KemasanUse(id, date, name, qty ?: 0, qty == null).toJson())
+        log(me, "Belanja", "Ubah pemakaian kemasan: $name", if (qty == null) "$date · kembali otomatis ($pax pcs)" else "$date · $qty pcs (dari $pax pax)")
+    }
+
     fun deleteOrder(o: Order, me: Me) {
         Store.put(o.copy(deleted = true).toJson())
         log(me, "Order", "Hapus order ${o.customer}", orderLine(o) + " · Dihapus")

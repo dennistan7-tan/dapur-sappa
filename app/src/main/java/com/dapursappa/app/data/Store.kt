@@ -98,6 +98,7 @@ object Store {
         val audits = ArrayList<Audit>()
         var users = defaultUsers()
         val settlements = ArrayList<Settlement>()
+        val kemasanUse = ArrayList<KemasanUse>()
         for (o in recs.values) {
             try {
                 when (o.optString("t")) {
@@ -106,6 +107,7 @@ object Store {
                     "m" -> { val x = Menu.from(o); menus[x.week] = x }
                     "e" -> { val x = Expense.from(o); if (!x.deleted) expenses.add(x) }
                     "a" -> { audits.add(Audit.from(o)) }
+                    "k" -> { val x = KemasanUse.from(o); if (!x.deleted) kemasanUse.add(x) }
                     "s" -> { val x = Settlement.from(o); if (!x.deleted) settlements.add(x) }
                     "c" -> { users = usersFromJson(o) }
                 }
@@ -114,6 +116,6 @@ object Store {
             }
         }
         audits.sortByDescending { it.ts }
-        state.value = AppData(purchases, orders, menus, expenses, audits, users, settlements)
+        state.value = AppData(purchases, orders, menus, expenses, audits, users, settlements, kemasanUse)
     }
 }

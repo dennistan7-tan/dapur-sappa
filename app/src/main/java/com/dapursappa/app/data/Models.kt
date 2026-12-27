@@ -242,6 +242,17 @@ data class Settlement(
     }
 }
 
+/** Pemakaian kemasan bulanan yang diubah manual untuk satu hari (mis. sebagian porsi pakai kotak kertas). */
+data class KemasanUse(val id: String, val date: String, val name: String, val qty: Int, val deleted: Boolean = false) {
+    fun toJson(): JSONObject = JSONObject().put("t", "k").put("id", id).put("date", date).put("name", name).put("qty", qty).put("del", deleted)
+
+    companion object {
+        fun key(name: String) = name.trim().lowercase()
+        fun idOf(date: String, name: String) = "k-" + date + "-" + key(name).replace(Regex("[^a-z0-9]"), "_").take(30)
+        fun from(j: JSONObject) = KemasanUse(j.getString("id"), j.optString("date"), j.optString("name"), j.optInt("qty"), j.optBoolean("del"))
+    }
+}
+
 data class AppData(
     val purchases: List<Purchase> = emptyList(),
     val orders: List<Order> = emptyList(),
@@ -250,4 +261,5 @@ data class AppData(
     val audits: List<Audit> = emptyList(),
     val users: List<UserCfg> = defaultUsers(),
     val settlements: List<Settlement> = emptyList(),
+    val kemasanUse: List<KemasanUse> = emptyList(),
 )

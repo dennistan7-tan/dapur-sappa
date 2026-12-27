@@ -1,3 +1,2 @@
-Dapur Sappa v0.4.16
-- Developer: Analisis menu (margin per pax, ranking menu, repeat menu, daftar bahan belanja A-Z dengan harga)
-- Konfirmasi Pembayaran Customer (pelunasan per minggu)
+Dapur Sappa v0.4.17
+- Detail hari: ketuk baris kemasan (mis. Kotak nasi) untuk mengubah jumlah pemakaian hari itu; stok dan modal ikut menyesuaikan

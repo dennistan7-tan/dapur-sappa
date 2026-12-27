@@ -318,9 +318,10 @@
     h += `<div class="zwrap"><div class="card t-shop zin" id="zin" style="${zStyle()}"><table><tr><th>Bahan</th><th>Qty</th><th>Harga</th><th>Per porsi</th></tr>`;
     if (!d.bahan.length && !d.kemasan.length) h += '<tr><td colspan="4" class="mu">Belum ada belanja untuk hari ini.</td></tr>';
     d.bahan.forEach((p) => { h += `<tr><td>${esc(p.name)}</td><td>${p.unit ? esc((C.num(p.qty) + ' ' + p.unit).trim()) : '<span class="acc">' + C.num(p.qty) + ' ?</span>'}</td><td>${C.th(p.price)}</td><td>${d.pax ? C.th(p.price / d.pax) : '-'}</td></tr>`; });
-    d.kemasan.forEach((k) => { h += `<tr><td>${esc(k.name)}</td><td>${k.pcs} pcs</td><td>${C.th(k.cost)}</td><td>${C.th(k.unitPrice)}</td></tr>`; });
+    d.kemasan.forEach((k) => { h += `<tr${k.regular ? ` class="click" data-a="kuedit" data-v="${esc(date + '|' + k.name)}"` : ''}><td${k.overridden ? ' class="acc"' : ''}>${esc(k.name)}${k.overridden ? ' ✎' : ''}</td><td${k.overridden ? ' class="acc"' : ''}>${k.pcs} pcs</td><td>${C.th(k.cost)}</td><td>${C.th(k.unitPrice)}</td></tr>`; });
     h += `<tr class="tot"><td>Total</td><td></td><td>${C.th(d.cost)}</td><td class="acc">${d.pax ? C.th(d.costPerPax) : '-'}</td></tr></table></div></div><p class="mu sm">Cubit 2 jari (atau tombol + −) untuk memperbesar, geser untuk melihat bagian lain.</p>`;
     if (d.pax) h += `<p class="mu sm">Per porsi = harga ÷ ${d.pax} pax terjual. Biaya bulanan tidak ikut dihitung di sini.</p>`;
+    if (d.kemasan.some((k) => k.regular)) h += '<p class="mu sm">Ketuk baris kemasan untuk mengubah jumlah pemakaian hari ini (mis. sebagian porsi pakai kotak kertas). Stok ikut menyesuaikan.</p>';
     h += '<h3>Order hari ini</h3>';
     if (!d.orders.length) h += '<p class="mu">Belum ada order.</p>';
     d.orders.forEach((o) => { h += orderCard(o, false); });
@@ -709,6 +710,15 @@
     neworder() { orderFormInit(null, st.orderDate); render(); },
     editorder(v) { const o = D().orders.find((x) => x.id === v); if (o) { orderFormInit(v, o.date); render(); } },
     cuopen(v) { st.f.cu = st.f.cu || {}; st.f.cu[v] = !st.f.cu[v]; keepRender(); },
+    kuedit(v) {
+      const i = v.indexOf('|'); const date = v.substring(0, i), name = v.substring(i + 1);
+      const d = C.day(D(), date); const k = d.kemasan.find((x) => x.name === name); if (!k) return;
+      const ans = prompt('Pemakaian ' + name + ' hari ini (' + d.pax + ' pax).\nIsi jumlah yang benar-benar dipakai (sisanya pakai kemasan lain).\nKosongkan untuk kembali otomatis.', String(k.pcs));
+      if (ans === null) return; const me = getMe(); const t = ans.trim(); const id = C.kuId(date, name);
+      if (t === '' || +t === d.pax) { Store.put({ t: 'k', id, date, name, qty: 0, del: true }); log(me, 'Belanja', 'Ubah pemakaian kemasan: ' + name, date + ' · kembali otomatis (' + d.pax + ' pcs)'); }
+      else { const n = Math.max(0, Math.round(+t) || 0); Store.put({ t: 'k', id, date, name, qty: n, del: false }); log(me, 'Belanja', 'Ubah pemakaian kemasan: ' + name, date + ' · ' + n + ' pcs (dari ' + d.pax + ' pax)'); }
+      keepRender();
+    },
     ansort(v) { st.anSort = +v; keepRender(); },
     plstart() { st.route = { name: 'pelunasan' }; render(); window.scrollTo(0, 0); },
     plopen(v) {

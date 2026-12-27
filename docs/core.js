@@ -181,7 +181,7 @@
   C.orderTotal = (o) => C.orderPortions(o) * (o.price || 0) + C.extrasTotal(o) + (o.ship || 0);
 
   C.buildData = function (recs) {
-    const d = { purchases: [], orders: [], menus: {}, expenses: [], audits: [], users: C.defaultUsers(), settlements: [] };
+    const d = { purchases: [], orders: [], menus: {}, expenses: [], audits: [], users: C.defaultUsers(), settlements: [], kemasanUse: [] };
     Object.keys(recs).forEach((id) => {
       const o = recs[id];
       switch (o.t) {
@@ -199,6 +199,7 @@
         case 'e': if (!o.del) d.expenses.push(o); break;
         case 'a': d.audits.push(o); break;
         case 's': if (!o.del) d.settlements.push(o); break;
+        case 'k': if (!o.del) d.kemasanUse.push(o); break;
         case 'c': if (o.users && o.users.length) d.users = o.users.slice(0, 1).map((u) => ({ name: !(u.name || '').trim() || /^User \d+$/.test(u.name.trim()) ? 'User' : u.name, role: 'User' })); break;
       }
     });
@@ -265,6 +266,8 @@
   };
 
   // Stok sisa kemasan bulanan sampai hari ini (1 pcs per porsi); kemasan spesial harian tidak ikut.
+  C.kuKey = (n) => String(n || '').trim().toLowerCase();
+  C.kuId = (date, name) => 'k-' + date + '-' + C.kuKey(name).replace(/[^a-z0-9]/g, '_').substring(0, 30);
   C.kemasanStock = function (d, today) {
     const skip = {}; d.purchases.forEach((p) => { if (p.kind === 'KEMASAN' && p.daily) skip[p.useDate || p.date] = 1; });
     const pax = {}; d.orders.forEach((o) => { if (o.date <= today && !skip[o.date]) pax[o.date] = (pax[o.date] || 0) + C.orderPortions(o); });
@@ -272,7 +275,7 @@
     d.purchases.forEach((p) => { if (p.kind === 'KEMASAN' && !p.daily && p.qty > 0) { const k = p.name.toLowerCase().trim(); (groups[k] = groups[k] || []).push(p); } });
     return Object.keys(groups).sort().map((k) => {
       const l = groups[k]; const first = l.reduce((m, p) => (p.date < m ? p.date : m), l[0].date); const latest = l.reduce((m, p) => (p.date > m.date ? p : m), l[0]);
-      let used = 0; Object.keys(pax).forEach((dt) => { if (dt >= first) used += pax[dt]; });
+      let used = 0; Object.keys(pax).forEach((dt) => { if (dt >= first) { const ov = (d.kemasanUse || []).find((x) => x.date === dt && C.kuKey(x.name) === C.kuKey(latest.name)); used += ov ? +ov.qty || 0 : pax[dt]; } });
       const bought = l.reduce((s, p) => s + (+p.qty || 0), 0);
       return { name: latest.name, unit: latest.unit || 'pcs', bought, used, left: bought - used };
     });
@@ -296,7 +299,9 @@
       });
       Object.keys(groups).forEach((k) => {
         const p = groups[k]; const unit = p.price / p.qty;
-        kemasan.push({ name: p.name, unitPrice: unit, pcs: pax, cost: Math.round(unit * pax) });
+        const ov = (d.kemasanUse || []).find((x) => x.date === date && C.kuKey(x.name) === C.kuKey(p.name));
+        const pcs = ov ? +ov.qty || 0 : pax;
+        kemasan.push({ name: p.name, unitPrice: unit, pcs, cost: Math.round(unit * pcs), regular: true, overridden: !!ov });
       });
     }
     const kemasanCost = kemasan.reduce((s, k) => s + k.cost, 0);

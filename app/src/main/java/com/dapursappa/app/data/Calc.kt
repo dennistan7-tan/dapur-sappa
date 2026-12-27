@@ -2,7 +2,7 @@ package com.dapursappa.app.data
 
 import java.time.LocalDate
 
-data class KemasanLine(val name: String, val unitPrice: Double, val pcs: Int, val cost: Long)
+data class KemasanLine(val name: String, val unitPrice: Double, val pcs: Int, val cost: Long, val regular: Boolean = false, val overridden: Boolean = false)
 
 /** Stok kemasan stok (bulanan): dibeli - terpakai (1 pcs per porsi). Kemasan spesial harian tidak ikut. */
 data class KemasanStock(val name: String, val unit: String, val bought: Double, val used: Double) {
@@ -208,7 +208,9 @@ object Calc {
             for ((_, list) in groups) {
                 val latest = list.maxByOrNull { it.date } ?: continue
                 val unit = latest.price / latest.qty
-                kemasan.add(KemasanLine(latest.name, unit, pax, Math.round(unit * pax)))
+                val ov = d.kemasanUse.firstOrNull { it.date == ds && KemasanUse.key(it.name) == KemasanUse.key(latest.name) }
+                val pcs = ov?.qty ?: pax
+                kemasan.add(KemasanLine(latest.name, unit, pcs, Math.round(unit * pcs), true, ov != null))
             }
         }
         val kemasanCost = kemasan.sumOf { it.cost }
@@ -228,7 +230,10 @@ object Calc {
         return groups.values.map { list ->
             val first = list.minOf { it.date }
             val latest = list.maxByOrNull { it.date }!!
-            val used = paxByDate.filter { it.key >= first }.values.sum()
+            val kn = KemasanUse.key(latest.name)
+            val used = paxByDate.filter { it.key >= first }.map { (dt, px) ->
+                d.kemasanUse.firstOrNull { it.date == dt && KemasanUse.key(it.name) == kn }?.qty ?: px
+            }.sum()
             KemasanStock(latest.name, latest.unit.ifBlank { "pcs" }, list.sumOf { it.qty }, used.toDouble())
         }.sortedBy { it.name.lowercase() }
     }
